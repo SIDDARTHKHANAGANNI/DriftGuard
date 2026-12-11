@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
@@ -68,7 +68,7 @@ def compute_performance_metrics(db: Session, model: MLModel, window_start: datet
         )
     ).all()
     if not preds:
-        return {\"metrics\": {}, \"sample_size\": 0, \"decay_score\": None}
+        return {"metrics": {}, "sample_size": 0, "decay_score": None}
 
     req_ids = [p.request_id for p in preds]
     labels = db.scalars(select(GroundTruth).where(GroundTruth.model_id == model.id, GroundTruth.request_id.in_(req_ids))).all()
@@ -76,13 +76,13 @@ def compute_performance_metrics(db: Session, model: MLModel, window_start: datet
 
     paired = [(p, label_map[p.request_id]) for p in preds if p.request_id in label_map and p.prediction is not None]
     if len(paired) < 20:
-        return {\"metrics\": {}, \"sample_size\": len(paired), \"decay_score\": None, \"reason\": \"insufficient_labeled_samples\"}
+        return {"metrics": {}, "sample_size": len(paired), "decay_score": None, "reason": "insufficient_labeled_samples"}
 
     y_pred_raw = [float(p.prediction) for p, _ in paired]
     y_true_raw = [float(y) for _, y in paired]
     metrics: dict[str, float] = {}
 
-    if model.task_type == \"classification\":
+    if model.task_type == "classification":
         y_true = [int(round(v)) for v in y_true_raw]
         # derive predicted class
         y_pred = [int(round(v)) for v in y_pred_raw]
@@ -93,13 +93,13 @@ def compute_performance_metrics(db: Session, model: MLModel, window_start: datet
         if len(set(y_true)) < 2:
             # can't compute AUC/logloss meaningfully
             f1, prec, rec = _f1_precision_recall(y_true, y_pred)
-            metrics.update({\"f1\": f1, \"precision\": prec, \"recall\": rec})
+            metrics.update({"f1": f1, "precision": prec, "recall": rec})
         else:
             auc = _auc(y_true, y_prob)
             f1, prec, rec = _f1_precision_recall(y_true, y_pred)
             if auc is not None:
-                metrics[\"auc\"] = auc
-            metrics.update({\"f1\": f1, \"precision\": prec, \"recall\": rec, \"log_loss\": _log_loss(y_true, y_prob), \"ece\": _ece(y_true, y_prob)})
+                metrics["auc"] = auc
+            metrics.update({"f1": f1, "precision": prec, "recall": rec, "log_loss": _log_loss(y_true, y_prob), "ece": _ece(y_true, y_prob)})
     else:
         y_true = np.array(y_true_raw, dtype=float)
         y_pred = np.array(y_pred_raw, dtype=float)
@@ -108,18 +108,18 @@ def compute_performance_metrics(db: Session, model: MLModel, window_start: datet
         rmse = float(np.sqrt(np.mean(err ** 2)))
         denom = float(np.mean(np.abs(y_true))) or 1.0
         wape = float(np.sum(np.abs(err)) / max(np.sum(np.abs(y_true)), 1e-9))
-        metrics.update({\"mae\": mae, \"rmse\": rmse, \"wape\": wape})
+        metrics.update({"mae": mae, "rmse": rmse, "wape": wape})
 
     # Decay vs baseline: compare to baseline metrics if present
     baseline = model.baseline_stats or {}
-    baseline_metrics = baseline.get(\"performance_metrics\", {})
+    baseline_metrics = baseline.get("performance_metrics", {})
     decay_score = None
     if baseline_metrics and metrics:
         decays = []
         for k, v in metrics.items():
             if k in baseline_metrics:
                 base = float(baseline_metrics[k])
-                if k in (\"auc\", \"f1\", \"precision\", \"recall\"):
+                if k in ("auc", "f1", "precision", "recall"):
                     # higher is better
                     if base > 0:
                         decays.append(max(0.0, (base - v) / base))
@@ -132,4 +132,4 @@ def compute_performance_metrics(db: Session, model: MLModel, window_start: datet
         if decays:
             decay_score = float(np.mean(decays))
 
-    return {\"metrics\": metrics, \"sample_size\": len(paired), \"decay_score\": decay_score, \"baseline_metrics\": baseline_metrics}
+    return {"metrics": metrics, "sample_size": len(paired), "decay_score": decay_score, "baseline_metrics": baseline_metrics}

@@ -1,4 +1,4 @@
-﻿# DriftGuard backend Dockerfile
+# DriftGuard backend Dockerfile
 FROM python:3.11-slim
 
 WORKDIR /app

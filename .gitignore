@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 *.pyo
 *.pyd
@@ -19,3 +19,5 @@ frontend/dist/
 coverage/
 .coverage
 htmlcov/
+e2e_demo.mp4
+docs/demo.mp4

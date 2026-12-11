@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import uuid
 from datetime import datetime
@@ -27,59 +27,59 @@ def uuid_str() -> str:
 
 
 class TaskType(str, Enum):
-    classification = \"classification\"
-    regression = \"regression\"
+    classification = "classification"
+    regression = "regression"
 
 
 class DriftStatus(str, Enum):
-    none = \"none\"
-    warn = \"warn\"
-    critical = \"critical\"
+    none = "none"
+    warn = "warn"
+    critical = "critical"
 
 
 class RecommendationAction(str, Enum):
-    monitor = \"monitor\"
-    investigate = \"investigate\"
-    retrain = \"retrain\"
+    monitor = "monitor"
+    investigate = "investigate"
+    retrain = "retrain"
 
 
 class AlertChannel(str, Enum):
-    in_app = \"in_app\"
-    email = \"email\"
-    webhook = \"webhook\"
+    in_app = "in_app"
+    email = "email"
+    webhook = "webhook"
 
 
 class Workspace(Base):
-    __tablename__ = \"workspaces\"
+    __tablename__ = "workspaces"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    users: Mapped[list[User]] = relationship(back_populates=\"workspace\")
-    models: Mapped[list[MLModel]] = relationship(back_populates=\"workspace\")
+    users: Mapped[list[User]] = relationship(back_populates="workspace")
+    models: Mapped[list[MLModel]] = relationship(back_populates="workspace")
 
 
 class User(Base):
-    __tablename__ = \"users\"
+    __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey(\"workspaces.id\"), nullable=False)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    workspace: Mapped[Workspace] = relationship(back_populates=\"users\")
+    workspace: Mapped[Workspace] = relationship(back_populates="users")
 
 
 class MLModel(Base):
-    __tablename__ = \"models\"
-    __table_args__ = (UniqueConstraint(\"workspace_id\", \"name\", \"version\", name=\"uq_model_version\"),)
+    __tablename__ = "models"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", "version", name="uq_model_version"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    workspace_id: Mapped[str] = mapped_column(ForeignKey(\"workspaces.id\"), index=True, nullable=False)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    version: Mapped[str] = mapped_column(String(100), nullable=False, default=\"1\")
+    version: Mapped[str] = mapped_column(String(100), nullable=False, default="1")
     task_type: Mapped[str] = mapped_column(String(32), nullable=False)
     feature_schema: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     baseline_stats: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
@@ -89,76 +89,76 @@ class MLModel(Base):
     check_interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    workspace: Mapped[Workspace] = relationship(back_populates=\"models\")
-    predictions: Mapped[list[PredictionLog]] = relationship(back_populates=\"model\")
-    baselines: Mapped[list[BaselineDataset]] = relationship(back_populates=\"model\")
-    drift_reports: Mapped[list[DriftReport]] = relationship(back_populates=\"model\")
+    workspace: Mapped[Workspace] = relationship(back_populates="models")
+    predictions: Mapped[list[PredictionLog]] = relationship(back_populates="model")
+    baselines: Mapped[list[BaselineDataset]] = relationship(back_populates="model")
+    drift_reports: Mapped[list[DriftReport]] = relationship(back_populates="model")
 
 
 class PredictionLog(Base):
-    __tablename__ = \"prediction_logs\"
+    __tablename__ = "prediction_logs"
     __table_args__ = (
-        Index(\"ix_prediction_model_ts\", \"model_id\", \"ts\"),
-        UniqueConstraint(\"model_id\", \"request_id\", name=\"uq_prediction_request\"),
+        Index("ix_prediction_model_ts", "model_id", "ts"),
+        UniqueConstraint("model_id", "request_id", name="uq_prediction_request"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     features: Mapped[dict] = mapped_column(JSON, nullable=False)
     prediction: Mapped[float | None] = mapped_column(Float, nullable=True)
     prediction_proba: Mapped[float | None] = mapped_column(Float, nullable=True)
     request_id: Mapped[str] = mapped_column(String(128), nullable=False)
 
-    model: Mapped[MLModel] = relationship(back_populates=\"predictions\")
+    model: Mapped[MLModel] = relationship(back_populates="predictions")
 
 
 class GroundTruth(Base):
-    __tablename__ = \"ground_truths\"
-    __table_args__ = (UniqueConstraint(\"model_id\", \"request_id\", name=\"uq_ground_truth_request\"),)
+    __tablename__ = "ground_truths"
+    __table_args__ = (UniqueConstraint("model_id", "request_id", name="uq_ground_truth_request"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     request_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     label: Mapped[float] = mapped_column(Float, nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 class BaselineDataset(Base):
-    __tablename__ = \"baseline_datasets\"
+    __tablename__ = "baseline_datasets"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     stats: Mapped[dict] = mapped_column(JSON, nullable=False)
     sample_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    model: Mapped[MLModel] = relationship(back_populates=\"baselines\")
+    model: Mapped[MLModel] = relationship(back_populates="baselines")
 
 
 class DriftReport(Base):
-    __tablename__ = \"drift_reports\"
-    __table_args__ = (Index(\"ix_drift_model_window\", \"model_id\", \"window_end\"),)
+    __tablename__ = "drift_reports"
+    __table_args__ = (Index("ix_drift_model_window", "model_id", "window_end"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     feature_results: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     overall_score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=DriftStatus.none.value)
-    summary: Mapped[str] = mapped_column(Text, nullable=False, default=\"\")
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    model: Mapped[MLModel] = relationship(back_populates=\"drift_reports\")
+    model: Mapped[MLModel] = relationship(back_populates="drift_reports")
 
 
 class MetricSnapshot(Base):
-    __tablename__ = \"metric_snapshots\"
-    __table_args__ = (Index(\"ix_metric_model_ts\", \"model_id\", \"ts\"),)
+    __tablename__ = "metric_snapshots"
+    __table_args__ = (Index("ix_metric_model_ts", "model_id", "ts"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     metric_name: Mapped[str] = mapped_column(String(100), nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
@@ -168,10 +168,10 @@ class MetricSnapshot(Base):
 
 
 class AlertRule(Base):
-    __tablename__ = \"alert_rules\"
+    __tablename__ = "alert_rules"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     metric: Mapped[str] = mapped_column(String(100), nullable=False)  # e.g. overall_drift, auc, f1
     operator: Mapped[str] = mapped_column(String(10), nullable=False)  # gt, lt, gte, lte
     threshold: Mapped[float] = mapped_column(Float, nullable=False)
@@ -184,27 +184,27 @@ class AlertRule(Base):
 
 
 class AlertEvent(Base):
-    __tablename__ = \"alert_events\"
-    __table_args__ = (Index(\"ix_alert_event_rule_ts\", \"rule_id\", \"ts\"),)
+    __tablename__ = "alert_events"
+    __table_args__ = (Index("ix_alert_event_rule_ts", "rule_id", "ts"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    rule_id: Mapped[str] = mapped_column(ForeignKey(\"alert_rules.id\"), index=True, nullable=False)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("alert_rules.id"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     detail: Mapped[str] = mapped_column(Text, nullable=False)
-    severity: Mapped[str] = mapped_column(String(16), nullable=False, default=\"warn\")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="warn")
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RetrainRecommendation(Base):
-    __tablename__ = \"retrain_recommendations\"
-    __table_args__ = (Index(\"ix_retrain_model_ts\", \"model_id\", \"ts\"),)
+    __tablename__ = "retrain_recommendations"
+    __table_args__ = (Index("ix_retrain_model_ts", "model_id", "ts"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
-    model_id: Mapped[str] = mapped_column(ForeignKey(\"models.id\"), index=True, nullable=False)
+    model_id: Mapped[str] = mapped_column(ForeignKey("models.id"), index=True, nullable=False)
     ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     action: Mapped[str] = mapped_column(String(32), nullable=False)
     reasoning: Mapped[str] = mapped_column(Text, nullable=False)
-    severity: Mapped[str] = mapped_column(String(16), nullable=False, default=\"none\")
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)

@@ -1,3 +1,3 @@
-﻿from .client import DriftGuardClient
+from .client import DriftGuardClient
 
-__all__ = [\"DriftGuardClient\"]
+__all__ = ["DriftGuardClient"]

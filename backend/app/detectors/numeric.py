@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
@@ -19,10 +19,10 @@ class DetectorResult:
 
 def _severity(score: float, warn: float, crit: float) -> str:
     if score >= crit:
-        return \"critical\"
+        return "critical"
     if score >= warn:
-        return \"warn\"
-    return \"none\"
+        return "warn"
+    return "none"
 
 
 def _safe_sample(x: list[float] | np.ndarray, max_n: int = 5000) -> np.ndarray:
@@ -38,7 +38,7 @@ def psi_numeric(baseline: np.ndarray, current: np.ndarray, bins: int = 10) -> De
     b = _safe_sample(baseline)
     c = _safe_sample(current)
     if len(b) < 5 or len(c) < 5:
-        return DetectorResult(\"psi\", None, None, 0.0, \"none\", {\"reason\": \"insufficient_data\"})
+        return DetectorResult("psi", None, None, 0.0, "none", {"reason": "insufficient_data"})
     try:
         quantiles = np.linspace(0, 1, bins + 1)
         breakpoints = np.unique(np.quantile(b, quantiles))
@@ -50,30 +50,30 @@ def psi_numeric(baseline: np.ndarray, current: np.ndarray, bins: int = 10) -> De
         c_pct = np.clip(c_counts / max(c_counts.sum(), 1), 1e-6, 1)
         value = float(np.sum((c_pct - b_pct) * np.log(c_pct / b_pct)))
     except Exception as e:
-        return DetectorResult(\"psi\", None, None, 0.0, \"none\", {\"error\": str(e)})
+        return DetectorResult("psi", None, None, 0.0, "none", {"error": str(e)})
     # Common thresholds: <0.1 no drift, 0.1-0.2 moderate, >0.2 significant
     score = min(1.0, value / 0.4)
-    return DetectorResult(\"psi\", value, None, score, _severity(value, 0.1, 0.2), {\"bins\": int(len(b_counts))})
+    return DetectorResult("psi", value, None, score, _severity(value, 0.1, 0.2), {"bins": int(len(b_counts))})
 
 
 def ks_test(baseline: np.ndarray, current: np.ndarray) -> DetectorResult:
     b = _safe_sample(baseline)
     c = _safe_sample(current)
     if len(b) < 5 or len(c) < 5:
-        return DetectorResult(\"ks\", None, None, 0.0, \"none\", {\"reason\": \"insufficient_data\"})
+        return DetectorResult("ks", None, None, 0.0, "none", {"reason": "insufficient_data"})
     stat, p = stats.ks_2samp(b, c)
     stat_f, p_f = float(stat), float(p)
     # score based on statistic (0..1) and p-value
     score = min(1.0, stat_f)
-    sev = \"critical\" if (p_f < 0.01 and stat_f > 0.2) else \"warn\" if (p_f < 0.05 and stat_f > 0.1) else \"none\"
-    return DetectorResult(\"ks\", stat_f, p_f, score, sev, {})
+    sev = "critical" if (p_f < 0.01 and stat_f > 0.2) else "warn" if (p_f < 0.05 and stat_f > 0.1) else "none"
+    return DetectorResult("ks", stat_f, p_f, score, sev, {})
 
 
 def wasserstein(baseline: np.ndarray, current: np.ndarray) -> DetectorResult:
     b = _safe_sample(baseline)
     c = _safe_sample(current)
     if len(b) < 5 or len(c) < 5:
-        return DetectorResult(\"wasserstein\", None, None, 0.0, \"none\", {\"reason\": \"insufficient_data\"})
+        return DetectorResult("wasserstein", None, None, 0.0, "none", {"reason": "insufficient_data"})
     dist = float(stats.wasserstein_distance(b, c))
     # Normalize by baseline range/IQR to make score comparable
     denom = float(np.percentile(b, 95) - np.percentile(b, 5))
@@ -82,14 +82,14 @@ def wasserstein(baseline: np.ndarray, current: np.ndarray) -> DetectorResult:
     norm = dist / denom
     score = min(1.0, norm / 1.0)  # >=1.0 normalized distance is severe
     sev = _severity(norm, 0.1, 0.3)
-    return DetectorResult(\"wasserstein\", dist, None, score, sev, {\"normalized\": norm, \"denom\": denom})
+    return DetectorResult("wasserstein", dist, None, score, sev, {"normalized": norm, "denom": denom})
 
 
 def jensen_shannon_numeric(baseline: np.ndarray, current: np.ndarray, bins: int = 10) -> DetectorResult:
     b = _safe_sample(baseline)
     c = _safe_sample(current)
     if len(b) < 5 or len(c) < 5:
-        return DetectorResult(\"jensen_shannon\", None, None, 0.0, \"none\", {\"reason\": \"insufficient_data\"})
+        return DetectorResult("jensen_shannon", None, None, 0.0, "none", {"reason": "insufficient_data"})
     try:
         quantiles = np.linspace(0, 1, bins + 1)
         breakpoints = np.unique(np.quantile(b, quantiles))
@@ -105,7 +105,7 @@ def jensen_shannon_numeric(baseline: np.ndarray, current: np.ndarray, bins: int 
         js = 0.5 * (stats.entropy(b_pct, m) + stats.entropy(c_pct, m))
         js = float(np.sqrt(max(js, 0.0)))  # distance form [0,1]
     except Exception as e:
-        return DetectorResult(\"jensen_shannon\", None, None, 0.0, \"none\", {\"error\": str(e)})
+        return DetectorResult("jensen_shannon", None, None, 0.0, "none", {"error": str(e)})
     score = min(1.0, js / 0.3)
     sev = _severity(js, 0.1, 0.2)
-    return DetectorResult(\"jensen_shannon\", js, None, score, sev, {})
+    return DetectorResult("jensen_shannon", js, None, score, sev, {})

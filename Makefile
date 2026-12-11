@@ -1,4 +1,4 @@
-﻿.PHONY: up down logs test lint demo seed
+.PHONY: up down logs test lint demo seed
 
 up:
 	docker compose up --build -d

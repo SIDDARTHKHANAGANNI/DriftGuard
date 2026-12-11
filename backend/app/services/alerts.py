@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import json
 import smtplib
@@ -15,22 +15,22 @@ from app.models.entities import AlertEvent, AlertRule, DriftReport, MLModel
 
 
 def _compare(op: str, value: float, threshold: float) -> bool:
-    if op == \"gt\":
+    if op == "gt":
         return value > threshold
-    if op == \"gte\":
+    if op == "gte":
         return value >= threshold
-    if op == \"lt\":
+    if op == "lt":
         return value < threshold
-    if op == \"lte\":
+    if op == "lte":
         return value <= threshold
     return False
 
 
 def _send_email(to_email: str, subject: str, body: str) -> None:
     msg = EmailMessage()
-    msg[\"Subject\"] = subject
-    msg[\"From\"] = settings.smtp_from
-    msg[\"To\"] = to_email
+    msg["Subject"] = subject
+    msg["From"] = settings.smtp_from
+    msg["To"] = to_email
     msg.set_content(body)
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as s:
         if settings.smtp_use_tls:
@@ -45,19 +45,19 @@ def _send_webhook(url: str, payload: dict[str, Any]) -> None:
 
 
 def _dispatch(rule: AlertRule, model: MLModel, detail: str, severity: str) -> None:
-    subject = f\"[DriftGuard] {severity.upper()} alert for {model.name} ({model.version})\"
-    if rule.channel == \"email\" and rule.email:
+    subject = f"[DriftGuard] {severity.upper()} alert for {model.name} ({model.version})"
+    if rule.channel == "email" and rule.email:
         _send_email(rule.email, subject, detail)
-    elif rule.channel == \"webhook\" and rule.webhook_url:
+    elif rule.channel == "webhook" and rule.webhook_url:
         _send_webhook(rule.webhook_url, {
-            \"model_id\": model.id,
-            \"model_name\": model.name,
-            \"model_version\": model.version,
-            \"rule_id\": rule.id,
-            \"metric\": rule.metric,
-            \"severity\": severity,
-            \"detail\": detail,
-            \"ts\": datetime.now(timezone.utc).isoformat(),
+            "model_id": model.id,
+            "model_name": model.name,
+            "model_version": model.version,
+            "rule_id": rule.id,
+            "metric": rule.metric,
+            "severity": severity,
+            "detail": detail,
+            "ts": datetime.now(timezone.utc).isoformat(),
         })
     # in_app: event record is enough
 
@@ -69,14 +69,14 @@ def evaluate_rules_for_model(db: Session, model: MLModel, report: DriftReport | 
 
     metric_values: dict[str, float] = {}
     if report:
-        metric_values[\"overall_drift\"] = float(report.overall_score)
+        metric_values["overall_drift"] = float(report.overall_score)
         # per-feature drift scores
-        for fname, finfo in (report.feature_results.get(\"features\") or {}).items():
-            metric_values[f\"feature_drift:{fname}\"] = float(finfo.get(\"drift_score\", 0.0))
-    for k, v in (perf.get(\"metrics\") or {}).items():
+        for fname, finfo in (report.feature_results.get("features") or {}).items():
+            metric_values[f"feature_drift:{fname}"] = float(finfo.get("drift_score", 0.0))
+    for k, v in (perf.get("metrics") or {}).items():
         metric_values[k] = float(v)
-    if perf.get(\"decay_score\") is not None:
-        metric_values[\"performance_decay_score\"] = float(perf[\"decay_score\"])
+    if perf.get("decay_score") is not None:
+        metric_values["performance_decay_score"] = float(perf["decay_score"])
 
     now = datetime.now(timezone.utc)
     for rule in rules:
@@ -102,17 +102,17 @@ def evaluate_rules_for_model(db: Session, model: MLModel, report: DriftReport | 
         if recent:
             continue
 
-        severity = \"critical\" if rule.metric == \"overall_drift\" and value >= 0.5 else \"warn\"
-        if rule.metric.endswith(\"_decay_score\") and value >= 0.3:
-            severity = \"critical\"
-        detail = f\"Rule {rule.metric} {rule.operator} {rule.threshold} triggered (value={value:.4f}) for model {model.name} v{model.version}.\"
+        severity = "critical" if rule.metric == "overall_drift" and value >= 0.5 else "warn"
+        if rule.metric.endswith("_decay_score") and value >= 0.3:
+            severity = "critical"
+        detail = f"Rule {rule.metric} {rule.operator} {rule.threshold} triggered (value={value:.4f}) for model {model.name} v{model.version}."
         ev = AlertEvent(rule_id=rule.id, model_id=model.id, detail=detail, severity=severity, resolved=False)
         db.add(ev)
         db.flush()
         try:
             _dispatch(rule, model, detail, severity)
         except Exception as e:
-            ev.detail = detail + f\" [dispatch_error: {e}]\"
+            ev.detail = detail + f" [dispatch_error: {e}]"
         events.append(ev)
 
     return events

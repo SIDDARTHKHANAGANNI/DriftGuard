@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
@@ -20,13 +20,13 @@ router = APIRouter()
 
 def _rate_limit(model_id: str) -> None:
     r = get_redis()
-    key = f\"rl:ingest:{model_id}:{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}\"
+    key = f"rl:ingest:{model_id}:{datetime.now(timezone.utc).strftime('%Y%m%d%H%M')}"
     try:
         count = r.incr(key)
         if count == 1:
             r.expire(key, 120)
         if count > settings.rate_limit_per_minute:
-            raise HTTPException(status_code=429, detail=\"Rate limit exceeded\")
+            raise HTTPException(status_code=429, detail="Rate limit exceeded")
     except HTTPException:
         raise
     except Exception:
@@ -43,29 +43,29 @@ def _validate_features(model: MLModel, features: dict[str, Any]) -> list[str]:
         required = True
         ftype = None
         if isinstance(spec, dict):
-            required = bool(spec.get(\"required\", True))
-            ftype = spec.get(\"type\")
+            required = bool(spec.get("required", True))
+            ftype = spec.get("type")
         elif isinstance(spec, str):
             ftype = spec
         if required and name not in features:
-            errors.append(f\"{name}: missing required feature\")
+            errors.append(f"{name}: missing required feature")
             continue
         if name in features and ftype is not None:
             val = features[name]
             if val is None:
                 continue
-            if ftype in (\"float\", \"number\") and not isinstance(val, (int, float)):
-                errors.append(f\"{name}: expected number\")
-            if ftype in (\"int\", \"integer\") and not (isinstance(val, int) and not isinstance(val, bool)):
-                errors.append(f\"{name}: expected integer\")
-            if ftype in (\"str\", \"string\", \"category\") and not isinstance(val, str):
-                errors.append(f\"{name}: expected string\")
-            if ftype == \"bool\" and not isinstance(val, bool):
-                errors.append(f\"{name}: expected bool\")
+            if ftype in ("float", "number") and not isinstance(val, (int, float)):
+                errors.append(f"{name}: expected number")
+            if ftype in ("int", "integer") and not (isinstance(val, int) and not isinstance(val, bool)):
+                errors.append(f"{name}: expected integer")
+            if ftype in ("str", "string", "category") and not isinstance(val, str):
+                errors.append(f"{name}: expected string")
+            if ftype == "bool" and not isinstance(val, bool):
+                errors.append(f"{name}: expected bool")
     return errors
 
 
-@router.post(\"/predictions\", response_model=IngestResult)
+@router.post("/predictions", response_model=IngestResult)
 def ingest_predictions(
     payload: PredictionBatchIn,
     model: MLModel = Depends(get_model_by_api_key),
@@ -78,7 +78,7 @@ def ingest_predictions(
     for i, item in enumerate(payload.predictions):
         ferrs = _validate_features(model, item.features)
         if ferrs:
-            errors.append(f\"row {i}: {'; '.join(ferrs)}\")
+            errors.append(f"row {i}: {'; '.join(ferrs)}")
             continue
         req_id = item.request_id or str(uuid.uuid4())
         row = PredictionLog(
@@ -97,12 +97,12 @@ def ingest_predictions(
         except IntegrityError:
             duplicates += 1
         except Exception as e:
-            errors.append(f\"row {i}: {e}\")
+            errors.append(f"row {i}: {e}")
     db.commit()
     return IngestResult(accepted=accepted, duplicates=duplicates, errors=errors[:50])
 
 
-@router.post(\"/labels\", response_model=IngestResult)
+@router.post("/labels", response_model=IngestResult)
 def ingest_labels(
     payload: LabelBatchIn,
     model: MLModel = Depends(get_model_by_api_key),
@@ -127,6 +127,6 @@ def ingest_labels(
         except IntegrityError:
             duplicates += 1
         except Exception as e:
-            errors.append(f\"row {i}: {e}\")
+            errors.append(f"row {i}: {e}")
     db.commit()
     return IngestResult(accepted=accepted, duplicates=duplicates, errors=errors[:50])

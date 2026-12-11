@@ -1,4 +1,4 @@
-﻿from sqlalchemy import func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.entities import AlertEvent, DriftReport, MetricSnapshot, MLModel
@@ -7,7 +7,7 @@ from app.models.entities import AlertEvent, DriftReport, MetricSnapshot, MLModel
 def compute_health_score(db: Session, model_id: str) -> dict:
     model = db.get(MLModel, model_id)
     if not model:
-        return {\"model_id\": model_id, \"health_score\": 0.0, \"status\": \"unknown\", \"open_alerts\": 0}
+        return {"model_id": model_id, "health_score": 0.0, "status": "unknown", "open_alerts": 0}
 
     latest_drift = db.scalar(
         select(DriftReport).where(DriftReport.model_id == model_id).order_by(DriftReport.window_end.desc())
@@ -25,9 +25,9 @@ def compute_health_score(db: Session, model_id: str) -> dict:
         drift_status = latest_drift.status
         # overall_score is 0..1 representing drift severity
         score -= min(60.0, latest_drift.overall_score * 100 * 0.6)
-        if latest_drift.status == \"critical\":
+        if latest_drift.status == "critical":
             score -= 15
-        elif latest_drift.status == \"warn\":
+        elif latest_drift.status == "warn":
             score -= 5
 
     score -= min(25.0, open_alerts * 5)
@@ -36,7 +36,7 @@ def compute_health_score(db: Session, model_id: str) -> dict:
     # Simpler: check recent negative performance metrics snapshot tagged as decay
     decay = db.scalar(
         select(MetricSnapshot)
-        .where(MetricSnapshot.model_id == model_id, MetricSnapshot.metric_name == \"performance_decay_score\")
+        .where(MetricSnapshot.model_id == model_id, MetricSnapshot.metric_name == "performance_decay_score")
         .order_by(MetricSnapshot.ts.desc())
     )
     if decay:
@@ -44,17 +44,17 @@ def compute_health_score(db: Session, model_id: str) -> dict:
 
     score = max(0.0, min(100.0, round(score, 1)))
     if score >= 80:
-        status = \"healthy\"
+        status = "healthy"
     elif score >= 50:
-        status = \"warning\"
+        status = "warning"
     else:
-        status = \"critical\"
+        status = "critical"
 
     return {
-        \"model_id\": model_id,
-        \"health_score\": score,
-        \"status\": status,
-        \"latest_drift_score\": drift_score,
-        \"latest_drift_status\": drift_status,
-        \"open_alerts\": int(open_alerts),
+        "model_id": model_id,
+        "health_score": score,
+        "status": status,
+        "latest_drift_score": drift_score,
+        "latest_drift_status": drift_status,
+        "open_alerts": int(open_alerts),
     }

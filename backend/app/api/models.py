@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -40,11 +40,11 @@ router = APIRouter()
 def _get_model_for_user(db: Session, user: User, model_id: str) -> MLModel:
     model = db.get(MLModel, model_id)
     if not model or model.workspace_id != user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=\"Model not found\")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Model not found")
     return model
 
 
-@router.post(\"\", response_model=ModelCreatedOut)
+@router.post("", response_model=ModelCreatedOut)
 def create_model(payload: ModelCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> ModelCreatedOut:
     existing = db.scalar(
         select(MLModel).where(
@@ -54,7 +54,7 @@ def create_model(payload: ModelCreate, db: Session = Depends(get_db), user: User
         )
     )
     if existing:
-        raise HTTPException(status_code=400, detail=\"Model with this name and version already exists\")
+        raise HTTPException(status_code=400, detail="Model with this name and version already exists")
     raw_key = generate_api_key()
     model = MLModel(
         workspace_id=user.workspace_id,
@@ -71,38 +71,38 @@ def create_model(payload: ModelCreate, db: Session = Depends(get_db), user: User
     db.add(model)
     db.flush()
     if payload.baseline_stats:
-        db.add(BaselineDataset(model_id=model.id, stats=payload.baseline_stats, sample_size=int(payload.baseline_stats.get(\"sample_size\", 0))))
+        db.add(BaselineDataset(model_id=model.id, stats=payload.baseline_stats, sample_size=int(payload.baseline_stats.get("sample_size", 0))))
     db.commit()
     db.refresh(model)
     out = ModelOut.model_validate(model).model_dump()
-    out[\"api_key\"] = raw_key
+    out["api_key"] = raw_key
     return ModelCreatedOut(**out)
 
 
-@router.get(\"\", response_model=list[ModelOut])
+@router.get("", response_model=list[ModelOut])
 def list_models(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[ModelOut]:
     models = db.scalars(select(MLModel).where(MLModel.workspace_id == user.workspace_id).order_by(MLModel.created_at.desc())).all()
     result: list[ModelOut] = []
     for m in models:
         health = compute_health_score(db, m.id)
         data = ModelOut.model_validate(m).model_dump()
-        data[\"health_score\"] = health[\"health_score\"]
-        data[\"latest_status\"] = health[\"status\"]
+        data["health_score"] = health["health_score"]
+        data["latest_status"] = health["status"]
         result.append(ModelOut(**data))
     return result
 
 
-@router.get(\"/{model_id}\", response_model=ModelOut)
+@router.get("/{model_id}", response_model=ModelOut)
 def get_model(model_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> ModelOut:
     model = _get_model_for_user(db, user, model_id)
     health = compute_health_score(db, model.id)
     data = ModelOut.model_validate(model).model_dump()
-    data[\"health_score\"] = health[\"health_score\"]
-    data[\"latest_status\"] = health[\"status\"]
+    data["health_score"] = health["health_score"]
+    data["latest_status"] = health["status"]
     return ModelOut(**data)
 
 
-@router.patch(\"/{model_id}\", response_model=ModelOut)
+@router.patch("/{model_id}", response_model=ModelOut)
 def update_model(model_id: str, payload: ModelUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> ModelOut:
     model = _get_model_for_user(db, user, model_id)
     if payload.window_size is not None:
@@ -115,12 +115,12 @@ def update_model(model_id: str, payload: ModelUpdate, db: Session = Depends(get_
     db.refresh(model)
     health = compute_health_score(db, model.id)
     data = ModelOut.model_validate(model).model_dump()
-    data[\"health_score\"] = health[\"health_score\"]
-    data[\"latest_status\"] = health[\"status\"]
+    data["health_score"] = health["health_score"]
+    data["latest_status"] = health["status"]
     return ModelOut(**data)
 
 
-@router.post(\"/{model_id}/baseline\", response_model=ModelOut)
+@router.post("/{model_id}/baseline", response_model=ModelOut)
 def upload_baseline(model_id: str, payload: BaselineUpload, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> ModelOut:
     model = _get_model_for_user(db, user, model_id)
     model.baseline_stats = payload.stats
@@ -130,13 +130,13 @@ def upload_baseline(model_id: str, payload: BaselineUpload, db: Session = Depend
     return ModelOut.model_validate(model)
 
 
-@router.get(\"/{model_id}/health\", response_model=HealthScoreOut)
+@router.get("/{model_id}/health", response_model=HealthScoreOut)
 def model_health(model_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> HealthScoreOut:
     _get_model_for_user(db, user, model_id)
     return HealthScoreOut(**compute_health_score(db, model_id))
 
 
-@router.get(\"/{model_id}/drift-reports\", response_model=list[DriftReportOut])
+@router.get("/{model_id}/drift-reports", response_model=list[DriftReportOut])
 def list_drift_reports(
     model_id: str,
     limit: int = Query(default=50, ge=1, le=500),
@@ -150,7 +150,7 @@ def list_drift_reports(
     ).all()
 
 
-@router.get(\"/{model_id}/metrics\", response_model=list[MetricSnapshotOut])
+@router.get("/{model_id}/metrics", response_model=list[MetricSnapshotOut])
 def list_metrics(
     model_id: str,
     metric_name: str | None = None,
@@ -166,7 +166,7 @@ def list_metrics(
     return db.scalars(stmt).all()
 
 
-@router.get(\"/{model_id}/recommendations\", response_model=list[RetrainRecommendationOut])
+@router.get("/{model_id}/recommendations", response_model=list[RetrainRecommendationOut])
 def list_recommendations(
     model_id: str,
     limit: int = Query(default=20, ge=1, le=200),
@@ -179,21 +179,21 @@ def list_recommendations(
     ).all()
 
 
-@router.post(\"/{model_id}/check\", response_model=DriftReportOut)
+@router.post("/{model_id}/check", response_model=DriftReportOut)
 def trigger_check(model_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> DriftReport:
     model = _get_model_for_user(db, user, model_id)
     from app.services.drift_service import run_drift_check
 
     report = run_drift_check(db, model)
     if report is None:
-        raise HTTPException(status_code=400, detail=\"Not enough data or missing baseline to run drift check\")
+        raise HTTPException(status_code=400, detail="Not enough data or missing baseline to run drift check")
     return report
 
 
 # SDK-facing: register baseline via API key
-@router.post(\"/sdk/register-baseline\", response_model=dict)
+@router.post("/sdk/register-baseline", response_model=dict)
 def sdk_register_baseline(payload: BaselineUpload, model: MLModel = Depends(get_model_by_api_key), db: Session = Depends(get_db)) -> dict:
     model.baseline_stats = payload.stats
     db.add(BaselineDataset(model_id=model.id, stats=payload.stats, sample_size=payload.sample_size))
     db.commit()
-    return {\"status\": \"ok\", \"model_id\": model.id}
+    return {"status": "ok", "model_id": model.id}

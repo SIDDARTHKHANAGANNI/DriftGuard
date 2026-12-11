@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field
@@ -8,7 +8,7 @@ from pydantic import BaseModel, EmailStr, Field
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    workspace_name: str = Field(default=\"My Workspace\", min_length=1, max_length=200)
+    workspace_name: str = Field(default="My Workspace", min_length=1, max_length=200)
 
 
 class LoginRequest(BaseModel):
@@ -18,7 +18,7 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
-    token_type: str = \"bearer\"
+    token_type: str = "bearer"
 
 
 class UserOut(BaseModel):
@@ -27,14 +27,14 @@ class UserOut(BaseModel):
     workspace_id: str
     created_at: datetime
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 # Models
 class ModelCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    version: str = Field(default=\"1\", min_length=1, max_length=100)
-    task_type: Literal[\"classification\", \"regression\"]
+    version: str = Field(default="1", min_length=1, max_length=100)
+    task_type: Literal["classification", "regression"]
     feature_schema: dict[str, Any] = Field(default_factory=dict)
     baseline_stats: dict[str, Any] = Field(default_factory=dict)
     window_size: int = Field(default=500, ge=50, le=100000)
@@ -62,7 +62,7 @@ class ModelOut(BaseModel):
     health_score: float | None = None
     latest_status: str | None = None
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 class ModelCreatedOut(ModelOut):
@@ -116,7 +116,7 @@ class DriftReportOut(BaseModel):
     summary: str
     created_at: datetime
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 class MetricSnapshotOut(BaseModel):
@@ -129,15 +129,15 @@ class MetricSnapshotOut(BaseModel):
     window_end: datetime | None
     sample_size: int
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 # Alerts
 class AlertRuleCreate(BaseModel):
     metric: str = Field(min_length=1, max_length=100)
-    operator: Literal[\"gt\", \"lt\", \"gte\", \"lte\"]
+    operator: Literal["gt", "lt", "gte", "lte"]
     threshold: float
-    channel: Literal[\"in_app\", \"email\", \"webhook\"] = \"in_app\"
+    channel: Literal["in_app", "email", "webhook"] = "in_app"
     webhook_url: str | None = None
     email: EmailStr | None = None
     cooldown_minutes: int = Field(default=30, ge=1, le=10080)
@@ -157,7 +157,7 @@ class AlertRuleOut(BaseModel):
     enabled: bool
     created_at: datetime
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 class AlertEventOut(BaseModel):
@@ -170,7 +170,7 @@ class AlertEventOut(BaseModel):
     resolved: bool
     resolved_at: datetime | None
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 class RetrainRecommendationOut(BaseModel):
@@ -182,7 +182,7 @@ class RetrainRecommendationOut(BaseModel):
     severity: str
     confidence: float
 
-    model_config = {\"from_attributes\": True}
+    model_config = {"from_attributes": True}
 
 
 class HealthScoreOut(BaseModel):

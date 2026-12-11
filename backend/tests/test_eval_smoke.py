@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 
 import numpy as np
@@ -19,24 +19,24 @@ def test_eval_scenarios_smoke(tmp_path: Path):
     psi_same = psi_numeric(base, same)
     psi_shift = psi_numeric(base, shifted)
 
-    assert same_res.severity != \"critical\"
-    assert shift_res.severity == \"critical\"
+    assert same_res.severity != "critical"
+    assert shift_res.severity == "critical"
     assert psi_same.score < 0.2
     assert psi_shift.score > 0.3
 
     # categorical
-    base_c = [\"a\"] * 700 + [\"b\"] * 300
-    same_c = [\"a\"] * 690 + [\"b\"] * 310
-    shift_c = [\"a\"] * 200 + [\"b\"] * 800
-    assert chi_square(base_c, same_c).severity == \"none\"
-    assert chi_square(base_c, shift_c).severity in (\"warn\", \"critical\")
+    base_c = ["a"] * 700 + ["b"] * 300
+    same_c = ["a"] * 690 + ["b"] * 310
+    shift_c = ["a"] * 200 + ["b"] * 800
+    assert chi_square(base_c, same_c).severity == "none"
+    assert chi_square(base_c, shift_c).severity in ("warn", "critical")
 
     out = {
-        \"numeric_same_ks_severity\": same_res.severity,
-        \"numeric_shift_ks_severity\": shift_res.severity,
-        \"numeric_same_psi\": psi_same.score,
-        \"numeric_shift_psi\": psi_shift.score,
+        "numeric_same_ks_severity": same_res.severity,
+        "numeric_shift_ks_severity": shift_res.severity,
+        "numeric_same_psi": psi_same.score,
+        "numeric_shift_psi": psi_shift.score,
     }
-    p = tmp_path / \"eval.json\"
+    p = tmp_path / "eval.json"
     p.write_text(json.dumps(out))
     assert p.exists()
