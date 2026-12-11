@@ -21,8 +21,8 @@ seed:
 
 demo:
 	docker compose up --build -d
-	@echo \"Waiting for API...\"
+	@echo "Waiting for API..."
 	@sleep 10
 	docker compose exec -T api python -m scripts.seed
 	docker compose exec -T api python -m simulator run --scenario sudden_drift --base-url http://localhost:8000
-	@echo \"Demo ready: http://localhost:3000 (demo@driftguard.dev / demo12345)\"
+	@echo "Demo ready: http://localhost:3000 (demo@driftguard.dev / demo12345)"

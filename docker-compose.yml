@@ -6,11 +6,11 @@
       POSTGRES_PASSWORD: 
       POSTGRES_DB: 
     ports:
-      - \"5432:5432\"
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: [\"CMD-SHELL\", \"pg_isready -U  -d \"]
+      test: ["CMD-SHELL", "pg_isready -U  -d "]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -18,9 +18,9 @@
   redis:
     image: redis:7
     ports:
-      - \"6379:6379\"
+      - "6379:6379"
     healthcheck:
-      test: [\"CMD\", \"redis-cli\", \"ping\"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -28,8 +28,8 @@
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
-      - \"1025:1025\"
-      - \"8025:8025\"
+      - "1025:1025"
+      - "8025:8025"
 
   api:
     build:
@@ -44,9 +44,9 @@
       redis:
         condition: service_healthy
     ports:
-      - \"8000:8000\"
+      - "8000:8000"
     command: >
-      sh -c \"alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000\"
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   worker:
     build:
@@ -84,7 +84,7 @@
     depends_on:
       - api
     ports:
-      - \"3000:80\"
+      - "3000:80"
 
 volumes:
   pgdata:
