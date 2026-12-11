@@ -1,23 +1,23 @@
-[project]
-name = \"driftguard-sdk\"
-version = \"0.1.0\"
-description = \"Python SDK for DriftGuard model monitoring\"
-requires-python = \">=3.9\"
-dependencies = [
-  \"httpx>=0.27.0\",
-  \"numpy>=1.24.0\",
-  \"pandas>=2.0.0\",
-]
-
-[project.optional-dependencies]
-dev = [\"pytest>=8.0.0\"]
-
-[build-system]
-requires = [\"setuptools>=68\", \"wheel\"]
-build-backend = \"setuptools.build_meta\"
-
-[tool.setuptools.packages.find]
-include = [\"driftguard_sdk*\"]
-
-[tool.pytest.ini_options]
-testpaths = [\"tests\"]
+[project]
+name = "driftguard-sdk"
+version = "0.1.0"
+description = "Python SDK for DriftGuard model monitoring"
+requires-python = ">=3.9"
+dependencies = [
+  "httpx>=0.27.0",
+  "numpy>=1.24.0",
+  "pandas>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["driftguard_sdk*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
