@@ -181,6 +181,13 @@ Notes:
 
 All detectors return `statistic`, `p_value` (when applicable), a normalized `score` (0..1), `severity` (`none` / `warn` / `critical`), and `details`. Small samples return `insufficient_data` safely.
 
+## Security and behavior notes
+
+- **API keys:** generated locally, stored hashed (SHA-256). Raw key shown only once at model creation. Store it immediately.
+- **Local-only:** no external paid APIs or services. Email alerts go to local MailHog in Docker (http://localhost:8025).
+- **Demo credentials:** `demo@driftguard.dev` / `demo12345`, created by `make demo` or seed script. Change `JWT_SECRET` and remove demo user outside local use.
+- **Frontend and API routing:** with Docker, UI on `:3000` proxies `/api/*` and `/healthz` to backend container via nginx. For local Vite dev, set `VITE_API_BASE_URL=http://localhost:8000`.
+
 ## Repository layout
 
 ```text
@@ -292,6 +299,8 @@ Interactive docs at `/docs`.
 ### Drift thresholds
 
 Each detector returns a `severity` (`none` / `warn` / `critical`) and a normalized `score` (0..1).
+
+> Thresholds are sensible MVP defaults. Tune per domain and model based on false-positive / false-negative tolerance.
 
 | Detector | Statistic | Warn | Critical | Score (0..1) |
 |---|---|---|---|---|
