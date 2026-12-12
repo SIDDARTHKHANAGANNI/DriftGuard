@@ -289,10 +289,76 @@ Interactive docs at `/docs`.
 
 ## Detector details
 
-### Numeric features
+### Drift thresholds
 
-**PSI (Population Stability Index)**
+Each detector returns a `severity` (`none` / `warn` / `critical`) and a normalized `score` (0..1).
 
-$$PSI = \sum_i (p_i - q_i)\ln\frac{p_i}{q_i}$$
+| Detector | Statistic | Warn | Critical | Score (0..1) |
+|---|---|---|---|---|
+| PSI (numeric) | PSI, 10 quantile bins | `>= 0.10` | `>= 0.20` | `min(1, PSI / 0.4)` |
+| KS test | D-statistic + p-value | `p < 0.05` and `D > 0.10` | `p < 0.01` and `D > 0.20` | `min(1, D)` |
+| Wasserstein | `W1 / (baseline P95 - P5)` | `> 0.10` | `> 0.30` | `min(1, norm)` |
+| Jensen-Shannon (numeric) | `sqrt(JSD)` on histograms | `>= 0.10` | `>= 0.20` | `min(1, JS / 0.3)` |
+| Chi-square (categorical) | p-value + `chi2 / N` | `p < 0.05` and `norm > 0.05` | `p < 0.01` and `norm > 0.20` | `min(1, norm / 0.5)` |
+| PSI (categorical) | PSI on category frequencies | `>= 0.10` | `>= 0.20` | `min(1, PSI / 0.4)` |
+| Jensen-Shannon (categorical) | `sqrt(JSD)` on category frequencies | `>= 0.10` | `>= 0.20` | `min(1, JS / 0.3)` |
+| Missing-rate delta | `abs(current - baseline)` | `> 0.05` | `> 0.20` | `min(1, delta / 0.3)` |
+| Out-of-range rate | Share outside baseline `[min, max]` | `> 0.02` | `> 0.10` | `min(1, rate / 0.2)` |
+| Multivariate domain classifier | ROC AUC, baseline vs current | `AUC > 0.60` | `AUC > 0.70` | `clamp((AUC - 0.5) * 2, 0, 1)` |
 
-where $q$ is the baseline bin proportion and $p$ is the current proportion.
+Notes:
+
+- PSI formula: $PSI = \sum_i (p_i - q_i)\ln\frac{p_i}{q_i}$, where $q$ is baseline bin proportion and $p$ is current.
+- KS and chi-square use both p-value and effect size, so tiny shifts on large windows do not trigger alerts.
+- Chi-square scales expected frequencies to current total and masks low-expected bins.
+- Domain classifier uses logistic regression, needs `>= 30` rows per side and matching columns.
+- Windows with fewer than 30 rows return `insufficient_data`.
+
+### Overall drift score
+
+- Per-feature score = mean of top 2 detector scores for that feature.
+- Feature-level score = mean across features. Floored at `0.20` if any feature is warn, `0.50` if any is critical.
+- Blend: `overall = min(1, 0.6 * feature_drift + 0.2 * prediction_drift + 0.2 * multivariate_drift)`
+- Status: **critical** if `overall >= 0.50` or any critical severity. **warn** if `overall >= 0.20` or any warn severity. Else **none**.
+
+### Performance monitoring
+
+- Needs `>= 20` prediction-label pairs in the window.
+- Decay score = mean relative degradation vs baseline metrics:
+  - Higher-is-better (`auc`, `f1`, `precision`, `recall`): `max(0, (baseline - current) / baseline)`
+  - Lower-is-better (`log_loss`, `ece`, `mae`, `rmse`, `wape`): `max(0, (current - baseline) / baseline)`
+- ECE uses 10 calibration bins.
+
+### Retrain recommendation rules
+
+| Condition | Action | Severity | Base confidence |
+|---|---|---|---|
+| `drift_status == critical` or `drift_score >= 0.50` | `retrain` | critical | 0.75 |
+| `drift_status == warn` or `drift_score >= 0.20` | `investigate` | warn | 0.65 |
+| `decay >= 0.30` | `retrain` | critical | 0.80 if labeled `>= 100`, else 0.60 |
+| `decay >= 0.15` | `investigate` (or escalate) | warn / critical | 0.80 if labeled `>= 100`, else 0.60 |
+| `0.05 <= decay < 0.15` | `investigate` if currently `monitor` | warn | unchanged |
+| `decay >= 0.15` and `drift_score >= 0.30` and labeled `>= 50` | `retrain` | critical | `>= 0.85` |
+| No labeled data | no performance escalation | unchanged | capped at 0.70 |
+| `sample_size < 100` | downgrade `retrain` to `investigate` | unchanged | capped at 0.55 |
+
+### Alerting defaults
+
+- Rule operators: `gt`, `gte`, `lt`, `lte`.
+- Cooldown: 30 min default (range 1 to 10080).
+- Dedupe: no new event if unresolved event for same rule exists within cooldown.
+- Auto-resolve: open events close when rule condition clears.
+- Default severity: `overall_drift` is critical at `>= 0.50`, else warn. Any `*_decay_score` metric is critical at `>= 0.30`.
+
+### Platform defaults
+
+| Setting | Default |
+|---|---|
+| Drift window size | 500 (range 50 to 100000) |
+| Check interval | 5 min (range 1 to 1440) |
+| Data retention | 90 days |
+| Ingestion rate limit | 600 requests/min/model (Redis; fails open if Redis down) |
+| JWT expiry | 24 h |
+| Max batch size (predictions, labels) | 5000 rows/request |
+| SDK flush | every 100 rows or 2 s |
+| Min samples for drift check | 30 rows in current window |
